@@ -40,6 +40,8 @@ const { crearVentasDb } = require('./db/ventas');
 const { crearTallerDb } = require('./db/taller');
 const { crearMarketplaceDb } = require('./db/marketplace');
 const { crearChatDb } = require('./db/chat');
+const { crearClientesTiendaDb } = require('./db/clientes_tienda');
+const { crearSolicitudesTallerDb } = require('./db/solicitudes_taller');
 
 const fmtCLPServidor = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 const PUERTO = process.env.PORT || 3000;
@@ -50,7 +52,7 @@ function ahora() {
 }
 
 let db; // instancia de Firestore (real o la falsa de pruebas) — se inyecta en iniciar()
-let negociosDb, usuariosDb, auditoriaDb, vehiculosDb, inventarioDb, catalogoDb, bodegaDb, repisasDb, ventasDb, tallerDb, marketplaceDb, chatDb;
+let negociosDb, usuariosDb, auditoriaDb, vehiculosDb, inventarioDb, catalogoDb, bodegaDb, repisasDb, ventasDb, tallerDb, marketplaceDb, chatDb, clientesTiendaDb, solicitudesTallerDb;
 let claveCifradoPass;
 let FieldValue; // inyectado en iniciar() — admin.firestore.FieldValue en producción, o el de fake-firestore.js en pruebas
 
@@ -186,6 +188,45 @@ async function obtenerUsuarioDeSesion(req) {
   };
 }
 
+// ==================== Sesión de CLIENTE de la tienda pública ====================
+// Totalmente separada de la sesión de personal de arriba: cookie distinta
+// ("sesion_cliente" en vez de "sesion"), colección de sesiones distinta
+// ("sesiones_clientes_tienda" en vez de "sesiones") y nunca lleva un "rol" —
+// un cliente de la tienda no es parte del personal del negocio.
+const DURACION_SESION_CLIENTE_MS = auth.DURACION_SESION_MS;
+
+function fijarCookieCliente(res, token) {
+  const expira = new Date(Date.now() + DURACION_SESION_CLIENTE_MS).toUTCString();
+  res.setHeader('Set-Cookie', `sesion_cliente=${token}; Path=/; HttpOnly; SameSite=Lax; Expires=${expira}`);
+}
+
+function borrarCookieCliente(res) {
+  res.setHeader('Set-Cookie', 'sesion_cliente=; Path=/; HttpOnly; SameSite=Lax; Expires=Thu, 01 Jan 1970 00:00:00 GMT');
+}
+
+async function obtenerClienteDeSesion(req) {
+  const token = auth.leerCookie(req, 'sesion_cliente');
+  if (!token) return null;
+  const sesion = await clientesTiendaDb.obtenerSesion(token);
+  if (!sesion) return null;
+  if (new Date(sesion.expira_en).getTime() < Date.now()) {
+    await clientesTiendaDb.borrarSesion(token);
+    return null;
+  }
+  const fila = await clientesTiendaDb.obtenerPorEmail(sesion.negocio_id, sesion.cliente_email);
+  if (!fila) return null;
+  return fila; // incluye password_hash/salt — NUNCA mandar esto tal cual al frontend (ver vistaClientePublica)
+}
+
+function vistaClientePublica(cliente) {
+  return {
+    email: cliente.email,
+    nombre: cliente.nombre,
+    telefono: cliente.telefono || null,
+    direccion_envio: cliente.direccion_envio || null,
+  };
+}
+
 // ==================== Páginas estáticas (idéntico al original) ====================
 
 const PAGINAS_PUBLICAS = new Set(['/login.html', '/css/style.css', '/js/login.js', '/js/common.js', '/favicon.ico']);
@@ -195,12 +236,17 @@ function extensionValida(pathname) {
 }
 
 async function servirEstatico(req, res, usuario, pathname) {
-  let rel = pathname === '/' ? '/index.html' : pathname;
+  // La raíz del dominio es la vitrina pública (para que cualquiera que entre
+  // vea los productos directo, sin que lo mande a /login.html). El sistema
+  // interno sigue en /index.html, al que el personal entra por /login.html.
+  let rel = pathname === '/' ? '/tienda.html' : pathname;
   const rutaArchivo = path.join(PUBLIC_DIR, rel);
   if (!rutaArchivo.startsWith(PUBLIC_DIR)) return sendError(res, 400, 'Ruta inválida');
 
   const esHtml = path.extname(rel) === '.html' || rel === '/';
-  const esPublica = PAGINAS_PUBLICAS.has(rel);
+  // Toda página que empieza con "/tienda" es la vitrina pública (sin login) —
+  // ver el bloque "TIENDA PÚBLICA" más abajo con las rutas /api/tienda/*.
+  const esPublica = PAGINAS_PUBLICAS.has(rel) || rel.startsWith('/tienda');
 
   if (esHtml && !esPublica && !usuario) {
     res.writeHead(302, { Location: '/login.html' });
@@ -227,6 +273,27 @@ async function servirEstatico(req, res, usuario, pathname) {
 const ROLES = ['admin', 'mecanico_lider', 'mecanico', 'vendedor'];
 const ROL_LABEL_AUDITORIA = { admin: 'Administrador', mecanico_lider: 'Mecánico líder', mecanico: 'Mecánico', vendedor: 'Vendedor' };
 const CATEGORIAS_REPUESTO = ['Motor', 'Tren delantero', 'Tren trasero', 'Transmisión', 'Cardán delantero', 'Cardán trasero', 'Frenos', 'Eléctrico', 'Carrocería', 'Interior', 'Neumáticos', 'Otro'];
+
+// ID del único negocio cuyo inventario se muestra en la tienda pública
+// (public/tienda*.html). El sistema es multi-negocio (ver marketplace), así
+// que esto NUNCA debe volverse una lista ni leerse desde el cliente: si algún
+// día otro negocio usa este mismo backend, cada uno necesitaría su propia
+// tienda pública con su propio id, nunca compartir esta constante.
+const NEGOCIO_PUBLICO_ID = '1';
+
+// Opciones de servicio del formulario de agenda del taller
+// (public/tienda-servicios.html). Debe coincidir con el frontend.
+const SERVICIOS_TALLER = [
+  'Cambio de neumáticos',
+  'Cambio de pastillas o discos de freno',
+  'Cambio de batería',
+  'Cambio de aceite y filtros',
+  'Alineación y balanceo',
+  'Diagnóstico general',
+  'Mantención preventiva',
+  'Reparación mayor (motor / transmisión)',
+  'Otro',
+];
 
 function etiquetaVehiculo(v) {
   return v.patente || `N°${v.numero}`;
@@ -2391,6 +2458,433 @@ route(
   { roles: ['admin', 'mecanico_lider', 'vendedor'] }
 );
 
+// ==================== TIENDA PÚBLICA (sin login) ====================
+// Vitrina para el público general (public/tienda*.html): muestra el
+// inventario real de NEGOCIO_PUBLICO_ID (repuestos de desarme + bodega de
+// compra directa) y los datos de contacto del negocio. A diferencia de TODO
+// lo de arriba, estas rutas son { publico: true } y no reciben "usuario" con
+// un negocio_id propio — por eso usan la constante fija en vez de un dato de
+// sesión, y por lo mismo NUNCA deben tocar otro negocio ni exponer
+// costo_unitario (margen interno) ni la ubicación exacta en bodega.
+
+// El id que ve el público combina el origen (compuesto: desarme vs. bodega,
+// porque son dos colecciones distintas en Firestore que podrían repetir un
+// mismo id autogenerado) con el id real del documento, p. ej. "d_AbC123".
+function idPublico(origen, id) {
+  return `${origen === 'bodega' ? 'b' : 'd'}_${id}`;
+}
+function leerIdPublico(idCompuesto) {
+  if (!idCompuesto || idCompuesto.length < 3 || idCompuesto[1] !== '_') return null;
+  if (idCompuesto[0] === 'b') return { origen: 'bodega', id: idCompuesto.slice(2) };
+  if (idCompuesto[0] === 'd') return { origen: 'desarme', id: idCompuesto.slice(2) };
+  return null;
+}
+
+async function vistaPublicaDesarme(item) {
+  let vehiculo_marca = null;
+  let vehiculo_modelo = null;
+  let vehiculo_anio = null;
+  if (item.vehiculo_id) {
+    const v = await vehiculosDb.obtener(NEGOCIO_PUBLICO_ID, item.vehiculo_id);
+    if (v) {
+      vehiculo_marca = v.marca || null;
+      vehiculo_modelo = v.modelo || null;
+      vehiculo_anio = v.anio || null;
+    }
+  }
+  return {
+    id: idPublico('desarme', item.id),
+    origen: 'desarme',
+    codigo: item.codigo || null,
+    nombre: item.nombre,
+    categoria: item.categoria || 'Otro',
+    precio_venta: Number(item.precio_venta) || 0,
+    cantidad_disponible: Number(item.cantidad_disponible) || 0,
+    bajo_stock: Number(item.cantidad_disponible) <= Number(item.cantidad_minima || 1),
+    fecha_ingreso: item.fecha_ingreso || null,
+    vehiculo_marca,
+    vehiculo_modelo,
+    vehiculo_anio,
+  };
+}
+
+function vistaPublicaBodega(item) {
+  return {
+    id: idPublico('bodega', item.id),
+    origen: 'bodega',
+    codigo: item.codigo || null,
+    nombre: item.nombre,
+    categoria: item.categoria || 'Otro',
+    precio_venta: Number(item.precio_venta) || 0,
+    cantidad_disponible: Number(item.cantidad_disponible) || 0,
+    bajo_stock: Number(item.cantidad_disponible) <= Number(item.cantidad_minima || 1),
+    fecha_ingreso: item.fecha_ingreso || null,
+    vehiculo_marca: null,
+    vehiculo_modelo: null,
+    vehiculo_anio: null,
+  };
+}
+
+async function listarCatalogoPublico() {
+  const [desarme, bodega] = await Promise.all([
+    inventarioDb.listarPorNegocio(NEGOCIO_PUBLICO_ID),
+    bodegaDb.listarPiezasPorNegocio(NEGOCIO_PUBLICO_ID),
+  ]);
+  const disponiblesDesarme = desarme.filter((i) => i.activo && Number(i.cantidad_disponible) > 0);
+  const disponiblesBodega = bodega.filter((i) => i.activo && Number(i.cantidad_disponible) > 0);
+  const vistas = await Promise.all([
+    ...disponiblesDesarme.map((i) => vistaPublicaDesarme(i)),
+    ...disponiblesBodega.map((i) => vistaPublicaBodega(i)),
+  ]);
+  vistas.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  return vistas;
+}
+
+route(
+  'GET',
+  '/api/tienda/negocio',
+  async (req, res) => {
+    const negocio = await negociosDb.obtenerPorId(NEGOCIO_PUBLICO_ID);
+    if (!negocio) return sendError(res, 404, 'Negocio no encontrado');
+    sendJson(res, 200, {
+      nombre: negocio.nombre || 'Desarmaduría Quillota',
+      direccion: negocio.direccion || null,
+      telefono_dueno: negocio.telefono_dueno || null,
+      email_contacto: negocio.email_contacto || null,
+    });
+  },
+  { publico: true }
+);
+
+route(
+  'GET',
+  '/api/tienda/repuestos',
+  async (req, res, params, query) => {
+    let data = await listarCatalogoPublico();
+    const q = (query.get('q') || '').trim().toLowerCase();
+    if (q) {
+      data = data.filter(
+        (i) =>
+          i.nombre.toLowerCase().includes(q) ||
+          (i.codigo || '').toLowerCase().includes(q) ||
+          (i.vehiculo_marca || '').toLowerCase().includes(q) ||
+          (i.vehiculo_modelo || '').toLowerCase().includes(q)
+      );
+    }
+    if (query.get('categoria')) data = data.filter((i) => i.categoria === query.get('categoria'));
+    if (query.get('marca')) data = data.filter((i) => i.vehiculo_marca === query.get('marca'));
+    if (query.get('modelo')) data = data.filter((i) => i.vehiculo_modelo === query.get('modelo'));
+    sendJson(res, 200, data);
+  },
+  { publico: true }
+);
+
+route(
+  'GET',
+  '/api/tienda/repuestos/:id',
+  async (req, res, params) => {
+    const ref = leerIdPublico(params.id);
+    if (!ref) return sendError(res, 404, 'Repuesto no encontrado');
+    let vista;
+    if (ref.origen === 'desarme') {
+      const item = await inventarioDb.obtener(NEGOCIO_PUBLICO_ID, ref.id);
+      if (!item || !item.activo) return sendError(res, 404, 'Repuesto no encontrado');
+      vista = await vistaPublicaDesarme(item);
+    } else {
+      const item = await bodegaDb.obtenerPieza(NEGOCIO_PUBLICO_ID, ref.id);
+      if (!item || !item.activo) return sendError(res, 404, 'Repuesto no encontrado');
+      vista = vistaPublicaBodega(item);
+    }
+    const catalogo = await listarCatalogoPublico();
+    const relacionados = catalogo.filter((i) => i.id !== vista.id && i.categoria === vista.categoria).slice(0, 4);
+    sendJson(res, 200, { ...vista, relacionados });
+  },
+  { publico: true }
+);
+
+// ==================== CUENTAS DE CLIENTE, CARRO Y PEDIDOS (tienda pública) ====================
+// Un cliente se registra solo (no lo crea nadie del personal) para poder usar
+// el carro de compra y dejar su dirección de envío. Es una cuenta totalmente
+// aparte de /usuarios (personal del negocio) — ver db/clientes_tienda.js y
+// la sesión separada más arriba (obtenerClienteDeSesion / cookie
+// "sesion_cliente"). Las rutas de abajo son { publico: true } porque no
+// exigen sesión de PERSONAL — pero sí exigen sesión de CLIENTE en las que
+// corresponde (carro, pedido), verificada a mano dentro de cada handler.
+
+async function obtenerRepuestoPublicoPorId(idCompuesto) {
+  const ref = leerIdPublico(idCompuesto);
+  if (!ref) return null;
+  if (ref.origen === 'desarme') {
+    const item = await inventarioDb.obtener(NEGOCIO_PUBLICO_ID, ref.id);
+    if (!item || !item.activo) return null;
+    return vistaPublicaDesarme(item);
+  }
+  const item = await bodegaDb.obtenerPieza(NEGOCIO_PUBLICO_ID, ref.id);
+  if (!item || !item.activo) return null;
+  return vistaPublicaBodega(item);
+}
+
+// Reconstruye el carro con precio/stock ACTUALES (no lo que se guardó al
+// agregar el ítem) y de paso saca en silencio cualquier línea cuyo repuesto
+// ya no exista, se haya desactivado, o cuyo stock bajó por debajo de lo
+// pedido — nunca se le promete al cliente algo que ya no hay.
+async function carritoEnriquecido(cliente) {
+  const carritoGuardado = cliente.carrito || [];
+  const items = [];
+  let cambio = false;
+  for (const linea of carritoGuardado) {
+    const producto = await obtenerRepuestoPublicoPorId(linea.id);
+    if (!producto || producto.cantidad_disponible <= 0) {
+      cambio = true;
+      continue;
+    }
+    const cantidad = Math.min(linea.cantidad, producto.cantidad_disponible);
+    if (cantidad !== linea.cantidad) cambio = true;
+    items.push({ ...producto, cantidad, subtotal: producto.precio_venta * cantidad });
+  }
+  if (cambio) {
+    await clientesTiendaDb.actualizar(NEGOCIO_PUBLICO_ID, cliente.email, { carrito: items.map((i) => ({ id: i.id, cantidad: i.cantidad })) });
+  }
+  return {
+    items,
+    total: items.reduce((acc, i) => acc + i.subtotal, 0),
+    cantidad_items: items.reduce((acc, i) => acc + i.cantidad, 0),
+  };
+}
+
+route(
+  'POST',
+  '/api/tienda/auth/registro',
+  async (req, res) => {
+    const body = await readBody(req);
+    const nombre = (body.nombre || '').trim();
+    const email = (body.email || '').trim().toLowerCase();
+    const password = body.password || '';
+    const telefono = (body.telefono || '').trim();
+    if (!nombre) return sendError(res, 400, 'Falta el nombre');
+    if (!email || !email.includes('@')) return sendError(res, 400, 'Falta un email válido');
+    if (password.length < 6) return sendError(res, 400, 'La contraseña debe tener al menos 6 caracteres');
+    const existente = await clientesTiendaDb.obtenerPorEmail(NEGOCIO_PUBLICO_ID, email);
+    if (existente) return sendError(res, 409, 'Ya existe una cuenta con ese email');
+    const { hash, salt } = auth.hashPassword(password);
+    const datos = { nombre, telefono: telefono || null, password_hash: hash, salt, direccion_envio: null, carrito: [], creado_en: ahora() };
+    await clientesTiendaDb.crear(NEGOCIO_PUBLICO_ID, email, datos);
+    const token = auth.generarToken();
+    const expira = new Date(Date.now() + DURACION_SESION_CLIENTE_MS).toISOString();
+    await clientesTiendaDb.crearSesion(token, { cliente_email: email, negocio_id: NEGOCIO_PUBLICO_ID, creado_en: ahora(), expira_en: expira });
+    fijarCookieCliente(res, token);
+    sendJson(res, 201, vistaClientePublica({ email, ...datos }));
+  },
+  { publico: true }
+);
+
+route(
+  'POST',
+  '/api/tienda/auth/login',
+  async (req, res) => {
+    const body = await readBody(req);
+    const email = (body.email || '').trim().toLowerCase();
+    const password = body.password || '';
+    if (!email || !password) return sendError(res, 400, 'Falta email o contraseña');
+    const cliente = await clientesTiendaDb.obtenerPorEmail(NEGOCIO_PUBLICO_ID, email);
+    if (!cliente || !auth.verificarPassword(password, cliente.salt, cliente.password_hash)) {
+      return sendError(res, 401, 'Email o contraseña incorrectos');
+    }
+    const token = auth.generarToken();
+    const expira = new Date(Date.now() + DURACION_SESION_CLIENTE_MS).toISOString();
+    await clientesTiendaDb.crearSesion(token, { cliente_email: email, negocio_id: NEGOCIO_PUBLICO_ID, creado_en: ahora(), expira_en: expira });
+    fijarCookieCliente(res, token);
+    sendJson(res, 200, vistaClientePublica(cliente));
+  },
+  { publico: true }
+);
+
+route(
+  'POST',
+  '/api/tienda/auth/logout',
+  async (req, res) => {
+    const token = auth.leerCookie(req, 'sesion_cliente');
+    if (token) await clientesTiendaDb.borrarSesion(token);
+    borrarCookieCliente(res);
+    sendJson(res, 200, { ok: true });
+  },
+  { publico: true }
+);
+
+route(
+  'GET',
+  '/api/tienda/auth/me',
+  async (req, res) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    sendJson(res, 200, cliente ? vistaClientePublica(cliente) : null);
+  },
+  { publico: true }
+);
+
+route(
+  'GET',
+  '/api/tienda/carrito',
+  async (req, res) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    if (!cliente) return sendError(res, 401, 'Debes iniciar sesión para ver tu carro');
+    sendJson(res, 200, await carritoEnriquecido(cliente));
+  },
+  { publico: true }
+);
+
+route(
+  'POST',
+  '/api/tienda/carrito',
+  async (req, res) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    if (!cliente) return sendError(res, 401, 'Debes iniciar sesión para agregar al carro');
+    const body = await readBody(req);
+    const producto = await obtenerRepuestoPublicoPorId(body.id);
+    if (!producto) return sendError(res, 404, 'Repuesto no encontrado');
+    const cantidadPedida = Math.max(1, Number(body.cantidad) || 1);
+    const carrito = cliente.carrito || [];
+    const existente = carrito.find((l) => l.id === producto.id);
+    const cantidadFinal = Math.min((existente ? existente.cantidad : 0) + cantidadPedida, producto.cantidad_disponible);
+    if (cantidadFinal <= 0) return sendError(res, 400, 'Ese repuesto está agotado');
+    if (existente) existente.cantidad = cantidadFinal;
+    else carrito.push({ id: producto.id, cantidad: cantidadFinal });
+    await clientesTiendaDb.actualizar(NEGOCIO_PUBLICO_ID, cliente.email, { carrito });
+    sendJson(res, 200, await carritoEnriquecido({ ...cliente, carrito }));
+  },
+  { publico: true }
+);
+
+route(
+  'PATCH',
+  '/api/tienda/carrito/:id',
+  async (req, res, params) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    if (!cliente) return sendError(res, 401, 'Debes iniciar sesión');
+    const body = await readBody(req);
+    const cantidad = Number(body.cantidad);
+    let carrito = cliente.carrito || [];
+    if (!cantidad || cantidad <= 0) {
+      carrito = carrito.filter((l) => l.id !== params.id);
+    } else {
+      const producto = await obtenerRepuestoPublicoPorId(params.id);
+      if (!producto) return sendError(res, 404, 'Repuesto no encontrado');
+      const linea = carrito.find((l) => l.id === params.id);
+      if (!linea) return sendError(res, 404, 'Ese repuesto no está en tu carro');
+      linea.cantidad = Math.min(cantidad, producto.cantidad_disponible);
+    }
+    await clientesTiendaDb.actualizar(NEGOCIO_PUBLICO_ID, cliente.email, { carrito });
+    sendJson(res, 200, await carritoEnriquecido({ ...cliente, carrito }));
+  },
+  { publico: true }
+);
+
+route(
+  'DELETE',
+  '/api/tienda/carrito/:id',
+  async (req, res, params) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    if (!cliente) return sendError(res, 401, 'Debes iniciar sesión');
+    const carrito = (cliente.carrito || []).filter((l) => l.id !== params.id);
+    await clientesTiendaDb.actualizar(NEGOCIO_PUBLICO_ID, cliente.email, { carrito });
+    sendJson(res, 200, await carritoEnriquecido({ ...cliente, carrito }));
+  },
+  { publico: true }
+);
+
+route(
+  'POST',
+  '/api/tienda/pedido',
+  async (req, res) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    if (!cliente) return sendError(res, 401, 'Debes iniciar sesión para hacer un pedido');
+    const body = await readBody(req);
+    const direccion = body.direccion_envio || {};
+    if (!direccion.direccion || !direccion.comuna || !direccion.telefono_contacto) {
+      return sendError(res, 400, 'Falta la dirección de envío (dirección, comuna y teléfono de contacto)');
+    }
+    const { items, total } = await carritoEnriquecido(cliente);
+    if (items.length === 0) return sendError(res, 400, 'Tu carro está vacío');
+    const numero = await clientesTiendaDb.siguienteNumeroPedido(NEGOCIO_PUBLICO_ID);
+    const direccionEnvio = {
+      direccion: direccion.direccion,
+      comuna: direccion.comuna,
+      ciudad: direccion.ciudad || null,
+      indicaciones: direccion.indicaciones || null,
+      telefono_contacto: direccion.telefono_contacto,
+    };
+    const datosPedido = {
+      cliente_email: cliente.email,
+      cliente_nombre: cliente.nombre,
+      items: items.map((i) => ({ id: i.id, nombre: i.nombre, codigo: i.codigo, precio_unitario: i.precio_venta, cantidad: i.cantidad })),
+      total,
+      direccion_envio: direccionEnvio,
+      estado: 'pendiente_confirmacion',
+      creado_en: ahora(),
+    };
+    await clientesTiendaDb.crearPedido(NEGOCIO_PUBLICO_ID, numero, datosPedido);
+    // Deja la dirección guardada como la "de siempre" del cliente y vacía el carro.
+    await clientesTiendaDb.actualizar(NEGOCIO_PUBLICO_ID, cliente.email, { carrito: [], direccion_envio: direccionEnvio });
+    sendJson(res, 201, { numero, ...datosPedido });
+  },
+  { publico: true }
+);
+
+route(
+  'GET',
+  '/api/tienda/pedidos',
+  async (req, res) => {
+    const cliente = await obtenerClienteDeSesion(req);
+    if (!cliente) return sendError(res, 401, 'Debes iniciar sesión');
+    sendJson(res, 200, await clientesTiendaDb.listarPedidosDeCliente(NEGOCIO_PUBLICO_ID, cliente.email));
+  },
+  { publico: true }
+);
+
+// Formulario de contacto de "Cotiza o agenda tu hora" (public/tienda-servicios.html).
+// No requiere cuenta de cliente — es solo un formulario de contacto — pero
+// igual queda guardado en Firestore (no solo en el WhatsApp que se abre en el
+// navegador) para que el negocio no pierda el dato de contacto si el cliente
+// no llega a enviar el mensaje de WhatsApp.
+const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+route(
+  'POST',
+  '/api/tienda/solicitud-servicio',
+  async (req, res) => {
+    const body = await readBody(req);
+    const nombre = (body.nombre || '').trim();
+    const telefono = (body.telefono || '').trim();
+    const correo = (body.correo || '').trim().toLowerCase();
+    const vehiculo = (body.vehiculo || '').trim();
+    const notas = (body.notas || '').trim();
+    const servicios = Array.isArray(body.servicios)
+      ? body.servicios.filter((s) => SERVICIOS_TALLER.includes(s))
+      : [];
+
+    if (!nombre) return sendError(res, 400, 'Falta el nombre');
+    if (!telefono) return sendError(res, 400, 'Falta el teléfono');
+    if (!correo || !RE_EMAIL.test(correo)) return sendError(res, 400, 'El correo no es válido');
+    if (!vehiculo) return sendError(res, 400, 'Falta el vehículo');
+    if (servicios.length === 0) return sendError(res, 400, 'Selecciona al menos un servicio');
+    if (!notas) return sendError(res, 400, 'Cuéntanos el motivo de tu visita');
+
+    const numero = await solicitudesTallerDb.siguienteNumero(NEGOCIO_PUBLICO_ID);
+    const datos = {
+      nombre,
+      telefono,
+      correo,
+      vehiculo,
+      servicios,
+      notas: notas || null,
+      estado: 'nueva',
+      creado_en: ahora(),
+    };
+    await solicitudesTallerDb.crear(NEGOCIO_PUBLICO_ID, numero, datos);
+    sendJson(res, 201, { numero, ...datos });
+  },
+  { publico: true }
+);
+
 // ==================== Servidor HTTP (idéntico al original) ====================
 
 const server = http.createServer(async (req, res) => {
@@ -2440,6 +2934,8 @@ async function iniciar(conexionFirestore, fieldValue) {
   tallerDb = crearTallerDb(db);
   marketplaceDb = crearMarketplaceDb(db, negociosDb);
   chatDb = crearChatDb(db);
+  clientesTiendaDb = crearClientesTiendaDb(db);
+  solicitudesTallerDb = crearSolicitudesTallerDb(db);
   claveCifradoPass = await usuariosDb.obtenerClaveCifrado();
   return new Promise((resolve) => {
     server.listen(PUERTO, () => {
