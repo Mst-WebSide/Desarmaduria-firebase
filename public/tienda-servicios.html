@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Servicios del taller — Desarmaduría Quillota</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/tienda.css">
+<link rel="icon" type="image/png" href="/img/logo.png">
+</head>
+<body class="tienda">
+<div id="tienda-topbar"></div>
+
+<main class="contenido-tienda">
+  <h1>Servicios del taller mecánico</h1>
+  <p class="subtitulo">Diagnóstico, instalación y mantención — con la ventaja de que el repuesto que necesitas puede estar aquí mismo, en nuestro propio inventario.</p>
+
+  <div class="layout-servicios">
+    <div>
+      <!--
+        NOTA PARA QUIEN EDITE ESTO: no existe todavía una lista de precios de
+        servicios en el sistema (el taller solo registra órdenes de trabajo
+        ya ingresadas, no una tarifa pública). Estas 3 filas son una
+        descripción general para que el cliente sepa qué puede pedir —
+        edítalas con los servicios y, si quieres, los precios reales del
+        taller. El precio final siempre se confirma por WhatsApp.
+      -->
+      <button type="button" class="servicio-fila servicio-fila-boton" id="boton-servicio-diagnostico" data-servicio="Diagnóstico general">
+        <div class="icono-circulo">🔍</div>
+        <div>
+          <h3>Diagnóstico</h3>
+          <p>Revisamos el vehículo en box y detectamos la falla antes de cotizar cualquier reparación.</p>
+        </div>
+      </button>
+      <button type="button" class="servicio-fila servicio-fila-boton" id="boton-servicio-piezas" data-servicio="">
+        <div class="icono-circulo">🔧</div>
+        <div>
+          <h3>Cambio de piezas</h3>
+          <p>Instalamos el repuesto que compraste con nosotros — o uno nuevo, si prefieres — con mano de obra incluida.</p>
+        </div>
+      </button>
+      <button type="button" class="servicio-fila servicio-fila-boton" id="boton-servicio-mantencion" data-servicio="Mantención preventiva">
+        <div class="icono-circulo">🛠️</div>
+        <div>
+          <h3>Mantención preventiva</h3>
+          <p>Revisión periódica de frenos, suspensión, niveles y batería para que no tengas sorpresas en la carretera.</p>
+        </div>
+      </button>
+      <p class="subtitulo">¿Necesitas un trabajo mayor (motor, transmisión, etc.)? Cuéntanos en el formulario y te cotizamos sin compromiso.</p>
+    </div>
+
+    <div class="card formulario-cotizar">
+      <h2 style="margin-top:0">Cotiza o agenda tu hora</h2>
+      <p class="subtitulo">Completa esto y se abre directo en WhatsApp — confirmamos la hora por el mismo medio.</p>
+      <form id="form-cotizar">
+        <h3 class="paso-titulo">¿Qué necesita tu vehículo?</h3>
+        <p class="paso-ayuda">Marca todas las opciones que correspondan.</p>
+        <div class="opciones-servicio" id="opciones-servicio"></div>
+        <p class="mensaje error" id="error-servicios" style="display:none">Selecciona al menos un servicio.</p>
+
+        <div id="datos-contacto-cotizar" class="datos-contacto-cotizar oculto">
+          <div class="separador-paso"></div>
+          <h3 class="paso-titulo">Tus datos de contacto</h3>
+          <p class="paso-ayuda">Así podemos confirmarte la hora y el precio.</p>
+
+          <label for="f-nombre">Nombre</label>
+          <input id="f-nombre" required placeholder="Ej: Pedro Soto">
+          <label for="f-telefono">Tu teléfono</label>
+          <input id="f-telefono" required placeholder="+56 9 ___ ___">
+          <label for="f-correo">Tu correo</label>
+          <input id="f-correo" type="email" required placeholder="Ej: pedro@correo.cl">
+          <label for="f-vehiculo">Vehículo</label>
+          <input id="f-vehiculo" required placeholder="Marca, modelo y año">
+          <label for="f-detalle">Notas</label>
+          <textarea id="f-detalle" required placeholder="Cuéntanos la razón por la que traes tu vehículo — ej: hace un ruido al frenar, o detalla aquí si marcaste 'Otro'..."></textarea>
+          <div style="margin-top:16px">
+            <button class="btn" type="submit" style="width:100%">Enviar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<div id="tienda-footer"></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/tienda-common.js"></script>
+<script src="/js/tienda-servicios.js"></script>
+</body>
+</html>

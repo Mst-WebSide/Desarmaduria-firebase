@@ -1,0 +1,410 @@
+/* Estilos de la tienda pública (public/tienda*.html). Se carga DESPUÉS de
+   style.css y reutiliza sus variables de marca (--rojo, --negro, --radio,
+   --sombra, etc.) para que la vitrina pública se sienta como una extensión
+   del mismo sistema, no un sitio aparte. Acá solo van los componentes que
+   no existen en el ERP interno: topbar/footer públicos, hero, grilla de
+   productos y el formulario de cotización de servicios. */
+
+body.tienda {
+  background: var(--gris-100);
+}
+
+/* ==================== Barra superior pública ==================== */
+.topbar-tienda {
+  background: linear-gradient(120deg, var(--negro) 0%, #000000 100%);
+  border-bottom: 3px solid var(--rojo);
+  box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+  padding: 14px 24px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+.marca-tienda {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: white;
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.05rem;
+}
+.logo-tienda { height: 38px; width: 38px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px rgba(255,255,255,0.15); }
+.nav-tienda { display: flex; gap: 22px; flex-wrap: wrap; flex: 1; }
+.nav-tienda a { color: rgba(255,255,255,0.82); text-decoration: none; font-weight: 600; font-size: 0.95rem; padding: 4px 0; border-bottom: 2px solid transparent; }
+.nav-tienda a:hover { color: white; }
+.nav-tienda a.activo { color: white; border-bottom-color: var(--rojo); }
+
+.cuenta-tienda-grupo { display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+.btn-cuenta-topbar { white-space: nowrap; text-decoration: none; }
+.cuenta-tienda {
+  color: white;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.92rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cuenta-tienda:hover { color: var(--hazard-yellow, #fff); opacity: 0.85; }
+.carrito-link { position: relative; }
+.badge-carrito {
+  background: var(--rojo);
+  color: white;
+  font-size: 0.68rem;
+  font-weight: 800;
+  border-radius: 999px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2px;
+}
+
+@media (max-width: 760px) {
+  .topbar-tienda { padding: 12px 16px; }
+  .nav-tienda { order: 3; width: 100%; gap: 16px; }
+  .cuenta-tienda-grupo { margin-left: auto; }
+}
+
+/* ==================== Franja de búsqueda compacta (inicio) ====================
+   Reemplaza el hero grande: en el inicio, el catálogo de productos debe
+   verse primero — esto es solo una franja angosta con el buscador, no una
+   portada. */
+.busca-compacta {
+  background: linear-gradient(120deg, var(--negro) 0%, var(--negro-suave) 100%);
+  padding: 22px 24px;
+}
+.busca-compacta-interior {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.busca-compacta h1 {
+  color: white;
+  font-size: 1.15rem;
+  margin: 0;
+  white-space: nowrap;
+}
+.busca-compacta h1::after { display: none; }
+.buscador-tienda {
+  flex: 1;
+  min-width: 240px;
+  max-width: 640px;
+  display: flex;
+  gap: 10px;
+}
+.buscador-tienda input {
+  background: white;
+  margin: 0;
+}
+.buscador-tienda .btn { flex-shrink: 0; }
+
+/* Todas las páginas de la tienda comparten este mismo ancho y centrado —
+   "más central": nunca pegado a la izquierda, siempre con márgenes parejos. */
+.contenido-tienda { max-width: 1180px; margin: 0 auto; padding: 36px 20px 64px; }
+
+/* ==================== Categorías rápidas (inicio) ==================== */
+.categorias-rapidas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px;
+  margin: 18px 0 40px;
+}
+.categoria-tile {
+  background: white;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 20px 14px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--gris-800);
+  font-weight: 700;
+  font-size: 0.9rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border-left: 4px solid var(--rojo);
+}
+.categoria-tile:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
+
+/* ==================== Grilla de productos ==================== */
+.grilla-productos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 16px;
+}
+.producto-card {
+  background: white;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.producto-card:hover { transform: translateY(-3px); box-shadow: var(--sombra-alta); }
+.producto-card-link { text-decoration: none; color: var(--gris-800); display: block; }
+.producto-foto {
+  background: var(--gris-200);
+  color: var(--gris-400);
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.producto-info { padding: 14px 16px 16px; }
+.producto-codigo { font-size: 0.72rem; color: var(--gris-600); font-family: 'Courier New', monospace; }
+.producto-nombre { font-weight: 700; font-size: 0.98rem; margin: 2px 0 4px; line-height: 1.25; }
+.producto-compat { font-size: 0.82rem; color: var(--gris-600); margin-bottom: 8px; }
+.producto-precio-fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.producto-precio { font-weight: 800; font-size: 1.15rem; color: var(--negro); }
+
+/* ==================== Catálogo: filtros + resultados ==================== */
+.layout-catalogo {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .layout-catalogo { grid-template-columns: minmax(0, 1fr); }
+}
+.filtros-tienda .grupo-filtro { margin-bottom: 20px; }
+.filtros-tienda .grupo-filtro h3 {
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--gris-600); margin: 0 0 10px; border-bottom: 2px solid var(--gris-200); padding-bottom: 6px;
+}
+.filtros-tienda label {
+  display: flex; align-items: center; gap: 8px;
+  font-weight: 500; font-size: 0.9rem; color: var(--gris-800);
+  margin: 0 0 8px; text-transform: none; letter-spacing: normal;
+}
+.filtros-tienda input[type="checkbox"] { width: auto; margin: 0; }
+.contador-resultados { color: var(--gris-600); font-size: 0.9rem; margin-bottom: 16px; }
+
+.grupo-filtro-vehiculo {
+  background: var(--rojo-claro);
+  border: 1px solid #f5c9cc;
+  border-radius: var(--radio);
+  padding: 14px 14px 10px;
+  margin: -2px -2px 20px;
+}
+.grupo-filtro-vehiculo h3 { color: var(--rojo-osc); border-bottom-color: #f0b7bb; }
+.campo-select { display: block; margin: 0 0 12px; }
+.campo-select span {
+  display: block; font-size: 0.78rem; font-weight: 600; color: var(--gris-800);
+  margin-bottom: 4px;
+}
+.campo-select select {
+  width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--gris-400);
+  background: var(--blanco); font-size: 0.9rem; color: var(--negro);
+}
+.campo-select select:disabled { color: var(--gris-600); background: var(--gris-100); }
+.ayuda-filtro-vehiculo { margin: 0; font-size: 0.78rem; color: var(--gris-600); line-height: 1.4; }
+
+/* ==================== Ficha de producto ==================== */
+.migas-tienda { font-size: 0.85rem; color: var(--gris-600); margin-bottom: 18px; }
+.migas-tienda a { color: var(--gris-600); }
+.ficha-producto {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 32px;
+}
+@media (max-width: 760px) { .ficha-producto { grid-template-columns: minmax(0, 1fr); } }
+.ficha-foto-principal {
+  background: var(--gris-200);
+  color: var(--gris-400);
+  border-radius: var(--radio);
+  height: 340px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 16px;
+}
+.ficha-codigo { font-size: 0.85rem; color: var(--gris-600); font-family: 'Courier New', monospace; }
+.ficha-precio { font-size: 2.1rem; font-weight: 800; margin: 10px 0 14px; }
+.ficha-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 18px 0; }
+.ficha-info-grid .celda { background: var(--gris-100); border-radius: 8px; padding: 10px 12px; }
+.ficha-info-grid .celda .etiqueta { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gris-600); }
+.ficha-info-grid .celda .valor { font-weight: 700; margin-top: 2px; }
+.ficha-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.ficha-nota { margin-top: 16px; font-size: 0.85rem; color: var(--gris-600); }
+.seccion-relacionados { margin-top: 48px; }
+
+/* ==================== Servicios del taller ==================== */
+.layout-servicios {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  gap: 28px;
+  align-items: start;
+}
+@media (max-width: 900px) { .layout-servicios { grid-template-columns: minmax(0, 1fr); } }
+.servicio-fila {
+  background: white;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+/* Las 3 fichas también son botones: tocarlas marca el servicio equivalente
+   (cuando existe) y despliega el formulario de cotización — ver tienda-servicios.js. */
+.servicio-fila-boton {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  margin-bottom: 14px;
+  background: var(--blanco);
+  border: 1.5px solid transparent;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+}
+.servicio-fila-boton:hover { border-color: var(--rojo); box-shadow: var(--sombra-alta); }
+.servicio-fila-boton:active { transform: scale(0.995); }
+.servicio-fila-boton:focus-visible { outline: 2px solid var(--rojo); outline-offset: 2px; }
+.servicio-fila .icono-circulo {
+  width: 46px; height: 46px; flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--rojo-claro);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.3rem; line-height: 1;
+}
+.servicio-fila h3 { margin: 0 0 4px; font-size: 1.05rem; color: var(--gris-800); }
+.servicio-fila p { margin: 0; color: var(--gris-600); font-size: 0.92rem; }
+.formulario-cotizar { position: sticky; top: 16px; }
+
+.paso-titulo { margin: 0 0 3px; font-size: 1.02rem; color: var(--negro); }
+.paso-ayuda { margin: 0 0 12px; font-size: 0.84rem; color: var(--gris-600); }
+.separador-paso { border-top: 1px solid var(--gris-200); margin: 22px 0 18px; }
+
+/* Opciones de servicio como "chips" marcables — más invitante que una lista
+   de casillas, y deja ver de un vistazo cuáles quedaron seleccionadas. */
+.opciones-servicio {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;
+}
+.chip-servicio {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gris-200);
+  background: var(--blanco);
+  font-weight: 600; font-size: 0.85rem; color: var(--gris-800);
+  text-transform: none; letter-spacing: normal; margin: 0;
+  cursor: pointer; user-select: none;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.chip-servicio:hover { border-color: var(--rojo); }
+.chip-servicio:focus-within { outline: 2px solid var(--rojo); outline-offset: 2px; }
+.chip-servicio input[type="checkbox"] {
+  position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none;
+}
+.chip-servicio .chip-icono { font-size: 1rem; line-height: 1; }
+.chip-servicio.seleccionado {
+  background: linear-gradient(135deg, var(--rojo) 0%, var(--rojo-osc) 100%);
+  border-color: var(--rojo-osc);
+  color: white;
+  box-shadow: 0 2px 8px rgba(216,29,43,0.28);
+}
+
+/* El resto del formulario (datos de contacto) se despliega recién cuando
+   el cliente marca al menos un servicio — ver tienda-servicios.js. */
+.datos-contacto-cotizar {
+  overflow: hidden;
+  max-height: 900px;
+  opacity: 1;
+  transition: max-height 0.35s ease, opacity 0.25s ease, margin-top 0.35s ease;
+}
+.datos-contacto-cotizar.oculto {
+  max-height: 0;
+  opacity: 0;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+/* ==================== Mi cuenta (login / registro) ==================== */
+.tabs-cuenta { display: flex; gap: 4px; margin-bottom: -1px; }
+.tab-cuenta {
+  background: var(--gris-200);
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px 8px 0 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--gris-600);
+  cursor: pointer;
+}
+.tab-cuenta.activo { background: white; color: var(--rojo); box-shadow: var(--sombra); }
+
+/* ==================== Carro de compra ==================== */
+.fila-carrito {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--gris-200);
+}
+.fila-carrito:last-child { border-bottom: none; }
+.fila-carrito .nombre { font-weight: 700; }
+.fila-carrito .compat { font-size: 0.82rem; color: var(--gris-600); }
+.fila-carrito .cantidad-control { display: flex; align-items: center; gap: 6px; }
+.fila-carrito .cantidad-control input { width: 54px; margin: 0; text-align: center; }
+.fila-carrito .precio-linea { font-weight: 700; min-width: 90px; text-align: right; }
+.resumen-total { display: flex; justify-content: space-between; align-items: center; font-size: 1.2rem; font-weight: 800; padding-top: 14px; margin-top: 10px; border-top: 2px solid var(--gris-200); }
+@media (max-width: 600px) {
+  .fila-carrito { grid-template-columns: 1fr; gap: 6px; }
+  .fila-carrito .precio-linea { text-align: left; }
+}
+
+/* ==================== Estado vacío ==================== */
+.vacio-tienda {
+  text-align: center;
+  color: var(--gris-600);
+  padding: 60px 20px;
+  background: white;
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+
+/* ==================== Pie de página público ==================== */
+.footer-tienda {
+  background: var(--negro);
+  color: rgba(255,255,255,0.7);
+  margin-top: 40px;
+  padding: 36px 24px 20px;
+}
+.footer-tienda-grid {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 24px;
+}
+.footer-tienda h4 { color: white; font-size: 0.95rem; margin: 0 0 10px; }
+.footer-tienda p { margin: 0 0 6px; font-size: 0.88rem; line-height: 1.5; }
+.footer-tienda a { color: rgba(255,255,255,0.85); }
+.footer-tienda-legal {
+  max-width: 1180px;
+  margin: 24px auto 0;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,0.12);
+  font-size: 0.78rem;
+}
+
+@media (max-width: 700px) {
+  .ficha-info-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
