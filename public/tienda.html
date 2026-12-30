@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Desarmaduría Quillota — Repuestos y taller mecánico</title>
+<meta name="description" content="Busca repuestos usados y de bodega disponibles ahora mismo en Desarmaduría Quillota, y agenda servicios del taller mecánico.">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/tienda.css">
+<link rel="icon" type="image/png" href="/img/logo.png">
+</head>
+<body class="tienda">
+<div id="tienda-topbar"></div>
+
+<section class="busca-compacta">
+  <form class="busca-compacta-interior" id="form-buscar-home">
+    <h1>Repuestos disponibles ahora mismo</h1>
+    <div class="buscador-tienda">
+      <input type="text" id="buscar-home" placeholder="Buscar por nombre, código o vehículo...">
+      <button class="btn" type="submit">Buscar</button>
+    </div>
+  </form>
+</section>
+
+<main class="contenido-tienda">
+  <div style="display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap">
+    <h2 style="margin-top:0">Catálogo de repuestos</h2>
+    <a href="/tienda-catalogo.html" class="btn secundario pequeno">Ver todo el catálogo</a>
+  </div>
+  <div class="categorias-rapidas" id="categorias-rapidas"></div>
+  <div class="grilla-productos" id="grilla-recientes"></div>
+</main>
+
+<div id="tienda-footer"></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/tienda-common.js"></script>
+<script src="/js/tienda-producto-card.js"></script>
+<script src="/js/tienda-home.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catálogo de repuestos — Desarmaduría Quillota</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/tienda.css">
+<link rel="icon" type="image/png" href="/img/logo.png">
+</head>
+<body class="tienda">
+<div id="tienda-topbar"></div>
+
+<main class="contenido-tienda">
+  <h1>Catálogo de repuestos</h1>
+  <p class="subtitulo">Repuestos de desarme y de bodega disponibles ahora mismo.</p>
+
+  <form class="buscador-tienda" id="form-buscar-catalogo" style="max-width:none; margin:0 0 24px">
+    <input type="text" id="buscar-catalogo" placeholder="Buscar por nombre, código o vehículo...">
+    <button class="btn" type="submit">Buscar</button>
+  </form>
+
+  <div class="layout-catalogo">
+    <aside class="filtros-tienda card">
+      <div class="grupo-filtro grupo-filtro-vehiculo">
+        <h3>Buscar por vehículo</h3>
+        <label class="campo-select">
+          <span>Marca</span>
+          <select id="select-marca-vehiculo">
+            <option value="">Todas las marcas</option>
+          </select>
+        </label>
+        <label class="campo-select">
+          <span>Modelo</span>
+          <select id="select-modelo-vehiculo" disabled>
+            <option value="">Todos los modelos</option>
+          </select>
+        </label>
+        <p class="ayuda-filtro-vehiculo" id="ayuda-filtro-vehiculo">Elige primero la marca para ver los modelos con repuestos disponibles.</p>
+      </div>
+      <div class="grupo-filtro">
+        <h3>Categoría</h3>
+        <div id="filtros-categoria"></div>
+      </div>
+    </aside>
+    <section>
+      <div class="contador-resultados" id="contador-resultados"></div>
+      <div class="grilla-productos" id="grilla-catalogo"></div>
+    </section>
+  </div>
+</main>
+
+<div id="tienda-footer"></div>
+
+<script src="/js/common.js"></script>
+<script src="/js/tienda-common.js"></script>
+<script src="/js/tienda-producto-card.js"></script>
+<script src="/js/tienda-catalogo.js"></script>
+</body>
+</html>
