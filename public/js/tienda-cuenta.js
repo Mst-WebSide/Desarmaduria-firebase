@@ -16,8 +16,9 @@
         <h1 style="margin-top:0">Iniciar sesión</h1>
         <p class="subtitulo">Para agregar repuestos al carro y dejar tu dirección de envío.</p>
         <form id="form-ingresar">
-          <label for="li-email">Email</label>
-          <input id="li-email" type="email" required>
+          <label for="li-email">Email o usuario</label>
+          <input id="li-email" type="text" autocomplete="username" required>
+          <p class="subtitulo" style="margin:4px 0 0">Clientes: tu email. Personal del negocio: tu nombre de usuario.</p>
           <label for="li-password">Contraseña</label>
           <input id="li-password" type="password" required>
           <div id="mensaje-ingresar"></div>
@@ -54,17 +55,25 @@
 
     document.getElementById('form-ingresar').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const res = await fetch('/api/tienda/auth/login', {
+      const entrada = document.getElementById('li-email').value.trim();
+      const password = document.getElementById('li-password').value;
+      // Un solo cuadro sirve para los dos tipos de cuenta: si lo que
+      // escribieron tiene "@" es el email de un cliente de la tienda; si no,
+      // es el nombre de usuario de alguien del personal (ver /login.html,
+      // /api/auth/login — son cuentas y sesiones completamente separadas,
+      // esto solo decide a cuál de las dos llamar según lo que se escribió).
+      const esPersonal = !entrada.includes('@');
+      const res = await fetch(esPersonal ? '/api/auth/login' : '/api/tienda/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: document.getElementById('li-email').value, password: document.getElementById('li-password').value }),
+        body: JSON.stringify(esPersonal ? { usuario: entrada, password } : { email: entrada, password }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         document.getElementById('mensaje-ingresar').innerHTML = `<div class="mensaje error">${data.error || 'No se pudo iniciar sesión'}</div>`;
         return;
       }
-      location.href = volver || '/tienda-cuenta.html';
+      location.href = esPersonal ? '/index.html' : (volver || '/tienda-cuenta.html');
     });
 
     document.getElementById('form-registro').addEventListener('submit', async (e) => {

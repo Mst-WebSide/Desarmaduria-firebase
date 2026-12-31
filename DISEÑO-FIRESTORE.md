@@ -1,28 +1,32 @@
 # Diseño de datos en Firestore — migración desde SQL
 
-## Decisión: ni el taller mecánico ni el inventario tienen fotos en esta versión
+## Decisión: el taller mecánico sigue sin fotos; Inventario sí, pero sin Cloud Storage
 
 Para no depender de Cloud Storage de Firebase (que desde fines de 2024 exige
 pasar al plan Blaze solo para poder crearse, aunque el uso real sea gratis)
-ni de ningún servicio externo de imágenes, se decidió que en la versión
-migrada **ningún módulo tiene carga de fotos**:
+ni de ningún servicio externo de imágenes, se decidió lo siguiente:
 
-- **Taller mecánico**: ya no tiene carga de fotos (ni de ingreso ni de
+- **Taller mecánico**: sigue sin carga de fotos (ni de ingreso ni de
   entrega) — mantiene todos sus demás datos (dueño, vehículo, presupuesto,
-  trabajos realizados, cobro final) y el PDF de entrega, solo que ese PDF ya
-  no incluye fotos.
-- **Inventario**: igual que el taller, ya no tiene carga de fotos (`foto_1`,
-  `foto_2`, `foto_3`) — mantiene todos sus demás datos (nombre, categoría,
-  stock, precio, ubicación, vehículo de origen).
+  trabajos realizados, cobro final) y el PDF de entrega, solo que ese PDF no
+  incluye fotos.
+- **Inventario e Inventario Bodega**: sí tienen fotos (hasta 3 por
+  repuesto, campo `fotos`), pero en vez de subirlas a Cloud Storage y
+  guardar una URL, se comprimen en el navegador (ver
+  `public/js/fotos-producto.js`) y se guardan directamente como data URLs
+  dentro del mismo documento de Firestore — así se evita cualquier
+  dependencia externa solo por esto. El límite de tamaño por foto
+  (`MAX_CHARS_POR_FOTO` en server.js) existe justamente para no acercarse al
+  límite de 1 MiB por documento de Firestore.
 
 Esto solo aplica a la versión en Firebase — el sistema actual en Windows no
-se toca y sigue con fotos en ambos módulos.
+se toca y sigue con fotos en ambos módulos (taller incluido).
 
 Por eso la colección `taller_ordenes/{id}/fotos` de la primera versión de
-este documento, y los campos `foto_1_url`/`foto_2_url`/`foto_3_url` de
-`inventario`, se eliminan del diseño (ver más abajo). Como consecuencia, ya
-no hace falta ninguna solución de almacenamiento de archivos (Cloud Storage
-de Firebase, Cloudinary u otra) para este proyecto — solo Firestore.
+este documento se elimina del diseño (ver más abajo) y el taller sigue sin
+fotos, pero `inventario`/`inventario_bodega` sí llevan un campo `fotos`
+(ver más abajo) — sin que haga falta ninguna solución de almacenamiento de
+archivos (Cloud Storage de Firebase, Cloudinary u otra): solo Firestore.
 
 ## Reglas generales de diseño
 
@@ -74,8 +78,7 @@ de Firebase, Cloudinary u otra) para este proyecto — solo Firestore.
 /negocios/{negocioId}/inventario/{id autogenerado}
     vehiculo_numero (o null), codigo, nombre, categoria, cantidad_disponible,
     cantidad_minima, precio_venta, costo_unitario, ubicacion, fecha_ingreso,
-    activo
-    (sin fotos — misma decisión que el taller, ver más arriba)
+    activo, fotos (array de hasta 3 data URLs, ver más arriba)
 
 /negocios/{negocioId}/repisas/{id}
 /negocios/{negocioId}/catalogo_repuestos/{id}

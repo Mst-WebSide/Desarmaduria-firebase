@@ -30,10 +30,18 @@
       else if (p.bajo_stock) badgeStock = `<span class="badge bajo-stock">Pocas unidades · ${p.cantidad_disponible} disponibles</span>`;
       else badgeStock = `<span class="badge completada">En stock · ${p.cantidad_disponible} disponibles</span>`;
 
+      const fotos = Array.isArray(p.fotos) ? p.fotos : [];
+      const fotoPrincipal = fotos.length
+        ? `<div class="ficha-foto-principal"><img src="${fotos[0]}" alt="${escaparHtml(p.nombre)}" id="ficha-foto-grande"></div>
+           ${fotos.length > 1 ? `<div class="ficha-galeria-miniaturas">${fotos.map((f, i) => `<button type="button" data-src="${f}" class="${i === 0 ? 'activa' : ''}"><img src="${f}" alt="Foto ${i + 1}"></button>`).join('')}</div>` : ''}`
+        : '<div class="ficha-foto-principal">Sin foto disponible<br>(el equipo puede enviarte fotos por WhatsApp)</div>';
+
       cont.innerHTML = `
         <div class="migas-tienda"><a href="/tienda-catalogo.html">Catálogo</a> / <a href="/tienda-catalogo.html?categoria=${encodeURIComponent(p.categoria)}">${escaparHtml(p.categoria)}</a> / ${escaparHtml(p.nombre)}</div>
         <div class="ficha-producto">
-          <div class="ficha-foto-principal">Sin foto disponible<br>(el equipo puede enviarte fotos por WhatsApp)</div>
+          <div>
+            ${fotoPrincipal}
+          </div>
           <div>
             ${p.codigo ? `<div class="ficha-codigo">CÓDIGO · ${escaparHtml(p.codigo)}</div>` : ''}
             <h1>${escaparHtml(p.nombre)}</h1>
@@ -61,6 +69,13 @@
             : ''
         }
       `;
+
+      cont.querySelectorAll('.ficha-galeria-miniaturas button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('ficha-foto-grande').src = btn.dataset.src;
+          cont.querySelectorAll('.ficha-galeria-miniaturas button').forEach((b) => b.classList.toggle('activa', b === btn));
+        });
+      });
     })
     .catch(() => {
       cont.innerHTML = '<div class="vacio-tienda">No encontramos ese repuesto — puede que ya se haya vendido. <a href="/tienda-catalogo.html">Volver al catálogo</a>.</div>';

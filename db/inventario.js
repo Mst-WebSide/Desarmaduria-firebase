@@ -5,9 +5,10 @@
 // número correlativo (ver db/vehiculos.js), así que no hace falta traducir
 // nada al guardar esta referencia.
 //
-// Por decisión del usuario, el inventario no lleva fotos (igual que el
-// taller mecánico, ver DISEÑO-FIRESTORE.md) — así se evita depender de
-// Cloud Storage o de un servicio externo solo para eso.
+// Cada repuesto puede llevar hasta 3 fotos (campo "fotos", array de data
+// URLs ya comprimidas por el navegador) — ver MAX_FOTOS_PRODUCTO en
+// server.js y DISEÑO-FIRESTORE.md. Se decidió guardarlas así, en vez de en
+// Cloud Storage, para no depender de un servicio externo solo para eso.
 function crearInventarioDb(db) {
   const coleccion = (negocioId) => db.collection('negocios').doc(String(negocioId)).collection('inventario');
 

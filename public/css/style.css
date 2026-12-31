@@ -291,6 +291,60 @@ tr:hover td { background: var(--gris-100); }
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* ==================== Modal de fotos de producto (Inventario/Bodega) ==================== */
+.modal-fotos-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(23,24,28,0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 200;
+  animation: mensajeIn 0.18s ease both;
+}
+.modal-fotos-card {
+  background: var(--blanco);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-alta);
+  padding: 22px 24px;
+  width: 100%;
+  max-width: 420px;
+}
+.modal-fotos-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.modal-fotos-header h3 { margin: 0; font-size: 1.05rem; }
+.modal-fotos-cerrar {
+  background: none; border: none; cursor: pointer; font-size: 1rem;
+  color: var(--gris-600); line-height: 1; padding: 4px;
+}
+.modal-fotos-cerrar:hover { color: var(--gris-800); }
+.fotos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 6px; }
+.foto-slot {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--gris-100);
+}
+.foto-slot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foto-slot .quitar-foto {
+  position: absolute; top: 4px; right: 4px;
+  width: 22px; height: 22px; border-radius: 50%; border: none;
+  background: rgba(23,24,28,0.72); color: white; cursor: pointer;
+  font-size: 0.75rem; line-height: 1; display: flex; align-items: center; justify-content: center;
+}
+.foto-slot .quitar-foto:hover { background: var(--negro); }
+.foto-slot.vacio {
+  border: 1.5px dashed var(--gris-400);
+  display: flex; align-items: center; justify-content: center;
+  text-align: center; font-size: 0.74rem; color: var(--gris-600);
+  line-height: 1.3;
+}
+button.foto-slot.vacio.agregar-foto { cursor: pointer; font: inherit; }
+button.foto-slot.vacio.agregar-foto:hover { border-color: var(--rojo); color: var(--rojo); }
+.foto-slot.vacio.inerte { opacity: 0.5; }
+.modal-fotos-acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
 /* ==================== Notificaciones tipo "toast" ==================== */
 #toast-contenedor {
   position: fixed;

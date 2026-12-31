@@ -3,6 +3,7 @@
   const CATEGORIAS = ['Motor', 'Tren delantero', 'Tren trasero', 'Transmisión', 'Cardán delantero', 'Cardán trasero', 'Suspensión', 'Frenos', 'Eléctrico', 'Carrocería', 'Interior', 'Neumáticos', 'Otro'];
   let usuarioActual = null;
   let puedeEditar = false;
+  let itemsActuales = [];
 
   el('r-categoria').innerHTML = CATEGORIAS.map((c) => `<option value="${c}">${c}</option>`).join('');
   el('filtro-categoria').innerHTML += CATEGORIAS.map((c) => `<option value="${c}">${c}</option>`).join('');
@@ -37,7 +38,10 @@
         <td><input type="number" min="0" class="edit-cantidad" data-id="${it.id}" value="${it.cantidad_disponible}" style="width:80px; ${bajo ? 'border-color:var(--rojo)' : ''}"></td>
         <td><input type="number" min="0" class="edit-precio" data-id="${it.id}" value="${it.precio_venta}" style="width:110px"></td>
         <td>${it.ubicacion || '—'}</td>
-        <td><button type="button" class="btn peligro pequeno btn-eliminar-repuesto" data-id="${it.id}" data-nombre="${it.nombre}">Eliminar</button></td>
+        <td style="white-space:nowrap">
+          <button type="button" class="btn secundario pequeno btn-fotos" data-id="${it.id}">📷 Fotos${it.fotos && it.fotos.length ? ` (${it.fotos.length})` : ''}</button>
+          <button type="button" class="btn peligro pequeno btn-eliminar-repuesto" data-id="${it.id}" data-nombre="${it.nombre}">Eliminar</button>
+        </td>
       </tr>`;
   }
 
@@ -79,6 +83,13 @@
       el('lista-inventario').querySelectorAll('.edit-precio').forEach((inp) => {
         inp.addEventListener('change', () => guardar(inp.dataset.id, 'precio_venta', Number(inp.value)));
       });
+      el('lista-inventario').querySelectorAll('.btn-fotos').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = itemsActuales.find((it) => String(it.id) === String(btn.dataset.id));
+          if (!item) return;
+          FotosProducto.abrirModal({ item, endpoint: '/api/inventario', onGuardado: cargar });
+        });
+      });
       el('lista-inventario').querySelectorAll('.btn-eliminar-repuesto').forEach((btn) => {
         btn.addEventListener('click', async () => {
           if (!confirm(`¿Eliminar el repuesto "${btn.dataset.nombre}"? Esta acción no se puede deshacer.`)) return;
@@ -100,6 +111,7 @@
     if (el('filtro-categoria').value) params.set('categoria', el('filtro-categoria').value);
     if (el('filtro-bajo-stock').checked) params.set('bajo_stock', '1');
     const data = await fetchJSON(`/api/inventario?${params.toString()}`);
+    itemsActuales = data;
     render(data);
   }
 

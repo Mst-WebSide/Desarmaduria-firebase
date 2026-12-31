@@ -757,9 +757,26 @@ route(
 );
 
 // ==================== INVENTARIO ====================
-// Por decisión del usuario, sin fotos (igual que el taller mecánico, ver
-// DISEÑO-FIRESTORE.md) — así no se depende de Cloud Storage ni de ningún
-// servicio externo solo para guardar imágenes.
+// Fotos de producto (Inventario e Inventario Bodega): hasta 3 por repuesto,
+// guardadas directamente en el documento de Firestore como data URLs ya
+// comprimidas por el navegador (ver public/js/fotos-producto.js) — así se
+// evita depender de Cloud Storage o de un servicio externo solo para esto
+// (ver DISEÑO-FIRESTORE.md). Por eso el límite de tamaño por foto es
+// generoso para una miniatura de catálogo, pero no para una foto sin
+// comprimir.
+const MAX_FOTOS_PRODUCTO = 3;
+const MAX_CHARS_POR_FOTO = 250000; // ~187 KB reales — deja margen bajo 1 MiB por documento de Firestore
+
+function validarFotos(fotos) {
+  if (fotos === undefined) return { fotos: undefined };
+  if (!Array.isArray(fotos)) return { error: 'Las fotos deben ser una lista' };
+  if (fotos.length > MAX_FOTOS_PRODUCTO) return { error: `Máximo ${MAX_FOTOS_PRODUCTO} fotos por producto` };
+  for (const f of fotos) {
+    if (typeof f !== 'string' || !f.startsWith('data:image/')) return { error: 'Una de las fotos no es válida' };
+    if (f.length > MAX_CHARS_POR_FOTO) return { error: 'Una de las fotos es demasiado pesada. Prueba con una imagen más chica.' };
+  }
+  return { fotos };
+}
 
 async function enriquecerConVehiculo(item, usuario) {
   if (!item.vehiculo_id) return item;
@@ -804,6 +821,8 @@ route(
       const vehiculo = await vehiculosDb.obtener(usuario.negocio_id, body.vehiculo_id);
       if (!vehiculo) return sendError(res, 400, 'El vehículo indicado no existe');
     }
+    const { fotos, error: errorFotos } = validarFotos(body.fotos);
+    if (errorFotos) return sendError(res, 400, errorFotos);
     const datos = {
       vehiculo_id: body.vehiculo_id || null,
       codigo: body.codigo || null,
@@ -814,6 +833,7 @@ route(
       precio_venta: Number(body.precio_venta) || 0,
       costo_unitario: Number(body.costo_unitario) || 0,
       ubicacion: body.ubicacion || null,
+      fotos: fotos || [],
       fecha_ingreso: ahora(),
       activo: 1,
     };
@@ -856,6 +876,12 @@ route(
           else if (campo === 'cantidad_disponible') cambios.push(`stock: ${existe.cantidad_disponible} → ${nuevo}`);
         }
       }
+    }
+    if (body.fotos !== undefined) {
+      const { fotos, error: errorFotos } = validarFotos(body.fotos);
+      if (errorFotos) return sendError(res, 400, errorFotos);
+      cambiosDb.fotos = fotos;
+      cambios.push('fotos actualizadas');
     }
     if (body.activo !== undefined) {
       const nuevoActivo = body.activo ? 1 : 0;
@@ -1076,6 +1102,8 @@ route(
     }
     const errorUbicacion = await validarUbicacionBodega(usuario.negocio_id, body.repisa_id, body.fila);
     if (errorUbicacion) return sendError(res, 400, errorUbicacion);
+    const { fotos, error: errorFotos } = validarFotos(body.fotos);
+    if (errorFotos) return sendError(res, 400, errorFotos);
     const id = await bodegaDb.crearPieza(usuario.negocio_id, {
       compra_id: body.compra_id || null,
       codigo: body.codigo || null,
@@ -1087,6 +1115,7 @@ route(
       costo_unitario: Number(body.costo_unitario) || 0,
       repisa_id: body.repisa_id || null,
       fila: body.repisa_id ? Number(body.fila) || 1 : null,
+      fotos: fotos || [],
       fecha_ingreso: ahora(),
       activo: 1,
     });
@@ -1137,6 +1166,12 @@ route(
       cambiosDb.repisa_id = repisaId || null;
       cambiosDb.fila = repisaId ? Number(fila) || 1 : null;
       cambios.push('ubicación actualizada');
+    }
+    if (body.fotos !== undefined) {
+      const { fotos, error: errorFotos } = validarFotos(body.fotos);
+      if (errorFotos) return sendError(res, 400, errorFotos);
+      cambiosDb.fotos = fotos;
+      cambios.push('fotos actualizadas');
     }
     if (body.activo !== undefined) {
       const nuevoActivo = body.activo ? 1 : 0;
@@ -2502,6 +2537,7 @@ async function vistaPublicaDesarme(item) {
     cantidad_disponible: Number(item.cantidad_disponible) || 0,
     bajo_stock: Number(item.cantidad_disponible) <= Number(item.cantidad_minima || 1),
     fecha_ingreso: item.fecha_ingreso || null,
+    fotos: Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS_PRODUCTO) : [],
     vehiculo_marca,
     vehiculo_modelo,
     vehiculo_anio,
@@ -2519,6 +2555,7 @@ function vistaPublicaBodega(item) {
     cantidad_disponible: Number(item.cantidad_disponible) || 0,
     bajo_stock: Number(item.cantidad_disponible) <= Number(item.cantidad_minima || 1),
     fecha_ingreso: item.fecha_ingreso || null,
+    fotos: Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS_PRODUCTO) : [],
     vehiculo_marca: null,
     vehiculo_modelo: null,
     vehiculo_anio: null,

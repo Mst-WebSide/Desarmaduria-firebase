@@ -10,10 +10,11 @@ function tarjetaProducto(p) {
   else if (p.bajo_stock) badge = '<span class="badge bajo-stock">Pocas unidades</span>';
   else badge = '<span class="badge completada">En stock</span>'; // reutiliza el verde de "venta completada"
   const idAttr = encodeURIComponent(p.id);
+  const foto = Array.isArray(p.fotos) && p.fotos[0];
   return `
     <div class="producto-card">
       <a href="/tienda-repuesto.html?id=${idAttr}" class="producto-card-link">
-        <div class="producto-foto">Sin foto disponible</div>
+        <div class="producto-foto">${foto ? `<img src="${foto}" alt="${p.nombre}" loading="lazy">` : 'Sin foto disponible'}</div>
         <div class="producto-info">
           ${p.codigo ? `<div class="producto-codigo">COD. ${p.codigo}</div>` : ''}
           <div class="producto-nombre">${p.nombre}</div>
